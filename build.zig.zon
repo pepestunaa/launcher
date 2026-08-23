@@ -1,0 +1,7 @@
+.{
+    .name = .asterism,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.16.0",
+    .fingerprint = 0xd4a3ad7814ebca3a,
+    .paths = .{""},
+}

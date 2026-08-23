@@ -1,0 +1,7 @@
+.{
+    .sdk_server_url = "http://127.0.0.1:20001",
+    // This must match the SDK server `server_meta_key`.
+    .server_meta_key = "ma5Dn2FhC*Xhxy%c",
+    // This must match the game server `server_garble_key`.
+    .server_garble_key = "xNdVF^XTa6T3HCUATMQ@sKMLzAw&%L!3",
+}
