@@ -157,14 +157,14 @@ fn initPatches() void {
 
     log.info("{s}", .{build_options.version});
 
-    const is_initialized: *std.os.windows.BOOL = @ptrFromInt(base + 0x7468840);
-    while (is_initialized.* == .FALSE) {
+    const is_initialized: *u8 = @ptrFromInt(base + 0x72FFFF0);
+    while (is_initialized.* == 0) {
         _ = std.os.windows.ntdll.NtDelayExecution(.FALSE, &@divTrunc((-50 * std.time.ns_per_ms), 100));
     }
 
     writePatch(
         "resource version check",
-        0x12BD930,
+        0x112C760,
         &.{ 0x31, 0xC0, 0xC3 },
     ) catch {};
 
