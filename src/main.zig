@@ -255,6 +255,106 @@ fn initPatches() void {
             ) catch {};
         } else log.err("ClientConfig.get_ServerGarbleKey was not found", .{});
     } else log.err("ClientConfig was not found", .{});
+
+    patchSdkPay(domain);
+}
+
+// The Yostar SDK's Steam pay never delivers its callback on a private
+// server, which leaves the client's input block latched after a topup
+// order. Instead of calling into Steam, the pay wrapper synthesizes the
+// SDK's own success response (`YXSDK_OverSea.OnPayRespone` with
+// `PayRet.R_CODE = 0`), which unblocks input and drives the order
+// collect that delivers the purchase.
+fn patchSdkPay(domain: *const Il2cpp.Domain) void {
+    const pay_ret_class = Il2cpp.Class.findInDomain(
+        &g_il2cpp,
+        domain,
+        "YoStar.SDK",
+        "PayRet",
+    ) orelse {
+        log.err("YoStar.SDK.PayRet was not found", .{});
+        return;
+    };
+    const oversea = Il2cpp.Class.findInDomain(
+        &g_il2cpp,
+        domain,
+        "",
+        "YXSDK_OverSea",
+    ) orelse {
+        log.err("YXSDK_OverSea was not found", .{});
+        return;
+    };
+    const on_pay_respone = Il2cpp.Method.findFromName(
+        &g_il2cpp,
+        oversea,
+        "OnPayRespone",
+        .arity(1),
+    ) orelse {
+        log.err("YXSDK_OverSea.OnPayRespone was not found", .{});
+        return;
+    };
+    const sdk_manager = Il2cpp.Class.findInDomain(
+        &g_il2cpp,
+        domain,
+        "",
+        "SDKManager",
+    ) orelse {
+        log.err("SDKManager was not found", .{});
+        return;
+    };
+    const pay = Il2cpp.Method.findFromName(
+        &g_il2cpp,
+        sdk_manager,
+        "Pay",
+        .arity(3),
+    ) orelse {
+        log.err("SDKManager.Pay was not found", .{});
+        return;
+    };
+
+    g_pay_ret_class = pay_ret_class;
+    g_on_pay_respone = @ptrFromInt(on_pay_respone.address());
+
+    replacePatch(
+        "SDKManager.Pay",
+        pay.address(),
+        sdkManagerPayReplacement,
+    ) catch {};
+}
+
+var g_pay_ret_class: ?*const Il2cpp.Class = null;
+var g_on_pay_respone: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void = null;
+var g_empty_string: ?*const Il2cpp.String = null;
+
+fn sdkManagerPayReplacement(
+    manager: *anyopaque,
+    id: ?*const Il2cpp.String,
+    pay_url: ?*const Il2cpp.String,
+    ex_data: ?*const Il2cpp.String,
+) callconv(.c) void {
+    _ = id;
+    _ = pay_url;
+    const on_pay_respone = g_on_pay_respone orelse return;
+    const pay_ret_class = g_pay_ret_class orelse return;
+
+    if (g_empty_string == null)
+        g_empty_string = Il2cpp.String.new(&g_il2cpp, "");
+    const empty: *const Il2cpp.String = g_empty_string.?;
+
+    // SDKManager.SDK sits at offset 0x20; OnPayRespone does not read its
+    // receiver, but pass the real channel instance anyway.
+    const sdk: ?*anyopaque = @as(*?*anyopaque, @ptrFromInt(@intFromPtr(manager) + 0x20)).*;
+
+    // YoStar.SDK.PayRet: int R_CODE at 0x10, string R_MSG at 0x18,
+    // string EXTRA_DATA at 0x20, string ORDER_ID at 0x28.
+    const ret = g_il2cpp.object_new(pay_ret_class);
+    const base_addr: usize = @intFromPtr(ret);
+    @as(*i32, @ptrFromInt(base_addr + 0x10)).* = 0;
+    @as(*usize, @ptrFromInt(base_addr + 0x18)).* = @intFromPtr(empty);
+    @as(*usize, @ptrFromInt(base_addr + 0x20)).* = @intFromPtr(ex_data orelse empty);
+    @as(*usize, @ptrFromInt(base_addr + 0x28)).* = @intFromPtr(empty);
+
+    on_pay_respone(sdk, ret);
 }
 
 fn writePatch(comptime name: []const u8, rva: usize, bytes: []const u8) !void {

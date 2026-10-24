@@ -14,6 +14,7 @@ class_from_name: *const fn (image: *const Image, namespace: [*:0]const u8, name:
 class_get_method_from_name: *const fn (class: *const Class, name: [*:0]const u8, argc: i32) callconv(.c) ?*const Method,
 string_new: *const fn ([*:0]const u8) callconv(.c) *const String,
 resolve_icall: *const fn ([*:0]const u8) callconv(.c) ?*anyopaque,
+object_new: *const fn (class: *const Class) callconv(.c) *anyopaque,
 
 pub fn link(against: usize) Il2cpp {
     var il2cpp: Il2cpp = undefined;
