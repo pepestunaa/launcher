@@ -54,3 +54,4 @@ you can run the game normally to update it to a newer version.
 This repository was made public in the hopes that it will be useful. However,
 it comes with no warranty whatsoever (expressed or implied). It's licensed
 under [GNU Affero General Public License v3](LICENSE).
+# launcher
